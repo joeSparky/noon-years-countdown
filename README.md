@@ -18,7 +18,7 @@ A reconstructed Python project for Raspberry Pi OS **with a desktop**. PyQt6 sho
 
    ```sh
    sudo apt update
-   sudo apt install python3-pyqt6 python3-gpiozero python3-lgpio
+   sudo apt install python3-pyqt6 python3-gpiozero python3-lgpio fonts-dejavu-core
    ```
 
 3. Set the correct timezone in Raspberry Pi Configuration or `sudo raspi-config`. Enable network time synchronization:
@@ -50,13 +50,13 @@ F is available while the display waits for time synchronization. Held keys do no
 
 Edit `config.ini` while the application is stopped. Restart to apply changes. The file lives beside `countdown.py` regardless of the launch directory; use `--config /full/path/custom.ini` to select another file.
 
-- `celebration_seconds`: how long the message stays up, default 15 seconds.
+- `celebration_seconds`: how long the timer holds at `00:00:00` at noon, default 15 seconds.
 - `sync_poll_seconds`: how often to check for network time synchronization, default 5 seconds. The countdown waits until `timedatectl` reports `NTPSynchronized=yes`.
 - `pin`: BCM pin number, default 18.
 - `pulse_ms`: default 250. This is software timing, approximately 250 ms, not a precision hardware timing guarantee.
 - `active_high`: default true (idle low, pulse high). Set false only if your interface needs idle high and a low pulse.
 
-At local noon the display shows **Happy Noon Years**, sends a GPIO pulse, and then counts down to the next noon. If the Pi starts or synchronizes after noon, it counts down to tomorrow. A running countdown fires only during the scheduled noon second. A clock rollback does not repeat a noon already consumed by the running process. Event history is kept in memory.
+The display stays blank while waiting for time synchronization. Once synchronized, it shows only the countdown. At local noon it sends a GPIO pulse, briefly holds at `00:00:00`, and then counts down to the next noon. If the Pi starts or synchronizes after noon, it counts down to tomorrow. A running countdown fires only during the scheduled noon second. A clock rollback does not repeat a noon already consumed by the running process. Event history is kept in memory.
 
 ## Start automatically after desktop login
 

@@ -103,28 +103,19 @@ def main():
         class Window(QWidget):
             def __init__(self):
                 super().__init__()
-                self.setWindowTitle("Noon Years Countdown")
                 self.setStyleSheet("background:#080d18; color:#f3f7ff;")
                 self.target = None
                 self.celebration_until = None
                 self.synced = False
-                self.title = QLabel("NOON YEARS COUNTDOWN")
-                self.display = QLabel("Waiting for time sync…")
-                self.status = QLabel("")
-                self.help = QLabel("F: test pulse    Esc: exit")
+                self.display = QLabel("")
+                self.display.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 layout = QVBoxLayout(self)
                 layout.setContentsMargins(30, 30, 30, 30)
-                for widget, stretch in ((self.title, 1), (self.display, 5),
-                                        (self.status, 1), (self.help, 1)):
-                    widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                    layout.addWidget(widget, stretch)
-                self.title.setFont(QFont("DejaVu Sans", 24))
-                self.status.setFont(QFont("DejaVu Sans", 16))
-                self.help.setFont(QFont("DejaVu Sans", 12))
+                layout.addWidget(self.display)
                 self.process = QProcess(self)
                 self.process.finished.connect(self.sync_finished)
-                self.process.errorOccurred.connect(lambda _: self.status.setText(
-                    "Cannot check time sync. Check timedatectl / network; Esc exits."))
+                self.process.errorOccurred.connect(lambda _: logging.warning(
+                    "Cannot check time sync. Check timedatectl and network settings."))
                 self.sync_timeout = QTimer(self)
                 self.sync_timeout.setSingleShot(True)
                 self.sync_timeout.timeout.connect(self.process.kill)
@@ -151,11 +142,11 @@ def main():
                     self.sync_timer.stop()
                     logging.info("System time synchronized")
                 else:
-                    self.status.setText("Waiting for NTP synchronization — check network and time settings")
+                    logging.debug("Waiting for NTP synchronization")
 
             def set_display(self, text):
                 self.display.setText(text)
-                font = QFont("DejaVu Sans Mono", 10, QFont.Weight.Bold)
+                font = QFont("DejaVu Sans", 10, QFont.Weight.Bold)
                 for size in range(240, 9, -2):
                     font.setPointSize(size)
                     metrics = QFontMetrics(font)
@@ -175,12 +166,10 @@ def main():
                 now = datetime.now()  # Raspberry Pi OS local timezone
                 if self.celebration_until is not None:
                     if time.monotonic() < self.celebration_until:
-                        self.set_display("Happy Noon Years")
-                        self.status.clear()
+                        self.set_display("00:00:00")
                         return
                     self.celebration_until = None
                 if not self.synced:
-                    self.set_display("Waiting for time sync…")
                     return
                 if self.target is None:
                     self.target = next_target(now)
@@ -190,7 +179,6 @@ def main():
                     self.tick()
                     return
                 self.set_display(format_remaining(self.target.timestamp() - now.timestamp()))
-                self.status.setText("Until " + self.target.strftime("%b %d, %Y  %I:%M:%S %p") + " (local time)")
 
             def keyPressEvent(self, event):
                 if event.isAutoRepeat():
