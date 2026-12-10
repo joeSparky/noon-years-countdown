@@ -170,6 +170,7 @@ def main():
                         return
                     self.celebration_until = None
                 if not self.synced:
+                    self.set_display("Waiting for time sync…")
                     return
                 if self.target is None:
                     self.target = next_target(now)

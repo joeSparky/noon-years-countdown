@@ -56,7 +56,7 @@ Edit `config.ini` while the application is stopped. Restart to apply changes. Th
 - `pulse_ms`: default 250. This is software timing, approximately 250 ms, not a precision hardware timing guarantee.
 - `active_high`: default true (idle low, pulse high). Set false only if your interface needs idle high and a low pulse.
 
-The display stays blank while waiting for time synchronization. Once synchronized, it shows only the countdown. At local noon it sends a GPIO pulse, briefly holds at `00:00:00`, and then counts down to the next noon. If the Pi starts or synchronizes after noon, it counts down to tomorrow. A running countdown fires only during the scheduled noon second. A clock rollback does not repeat a noon already consumed by the running process. Event history is kept in memory.
+The display shows **Waiting for time sync…** until the clock synchronizes. Once synchronized, it shows only the countdown. At local noon it sends a GPIO pulse, briefly holds at `00:00:00`, and then counts down to the next noon. If the Pi starts or synchronizes after noon, it counts down to tomorrow. A running countdown fires only during the scheduled noon second. A clock rollback does not repeat a noon already consumed by the running process. Event history is kept in memory.
 
 ## Start automatically after desktop login
 
