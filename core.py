@@ -1,16 +1,19 @@
 """Pure scheduling logic, independent of Qt and Raspberry Pi hardware."""
-from datetime import datetime
+from datetime import datetime, timedelta
 import math
 
 
-def target_for_year(year, settings):
-    return datetime(year, settings.month, settings.day,
-                    settings.hour, settings.minute, settings.second)
+def next_target(now):
+    noon = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    return noon if now <= noon else noon + timedelta(days=1)
 
 
-def next_target(now, settings):
-    target = target_for_year(now.year, settings)
-    return target if now <= target else target_for_year(now.year + 1, settings)
+def advance_target(now, target):
+    """Consume an elapsed noon once, without firing after a clock jump."""
+    if now < target:
+        return target, False
+    following_noon = next_target(now) if now > target else target + timedelta(days=1)
+    return following_noon, now - target < timedelta(seconds=1)
 
 
 def format_remaining(seconds):

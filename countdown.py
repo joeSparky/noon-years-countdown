@@ -11,19 +11,12 @@ import sys
 import threading
 import time
 
-from core import next_target, target_for_year, format_remaining
+from core import advance_target, next_target, format_remaining
 
 
 @dataclass
 class Settings:
-    month: int
-    day: int
-    hour: int
-    minute: int
-    second: int
-    message: str
     celebration_seconds: float
-    wait_for_sync: bool
     sync_poll_seconds: float
     pin: int
     pulse_ms: int
@@ -34,17 +27,10 @@ class Settings:
         c = configparser.ConfigParser(interpolation=None)
         if not c.read(path, encoding="utf-8"):
             raise ValueError(f"Cannot read configuration: {path}")
-        s = cls(*(c.getint("countdown", k) for k in
-                  ("month", "day", "hour", "minute", "second")),
-                c.get("countdown", "celebration_message"),
-                c.getfloat("countdown", "celebration_seconds"),
-                c.getboolean("time", "wait_for_sync"),
+        s = cls(c.getfloat("countdown", "celebration_seconds"),
                 c.getfloat("time", "sync_poll_seconds"),
                 c.getint("gpio", "pin"), c.getint("gpio", "pulse_ms"),
                 c.getboolean("gpio", "active_high"))
-        # Validate against both leap and non-leap years: recurrence must be annual.
-        target_for_year(2027, s)
-        target_for_year(2028, s)
         if not (0 <= s.pin <= 27 and 1 <= s.pulse_ms <= 10000):
             raise ValueError("GPIO pin must be 0–27; pulse_ms must be 1–10000")
         if s.celebration_seconds <= 0 or s.sync_poll_seconds < 1:
@@ -101,14 +87,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path,
                         default=Path(__file__).with_name("config.ini"))
-    parser.add_argument("--mock-gpio", action="store_true", help="Never access real GPIO")
-    parser.add_argument("--skip-sync", action="store_true", help="Use clock without NTP check")
     parser.add_argument("--windowed", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
         settings = Settings.load(args.config)
-        pulse = Pulse(settings, args.mock_gpio)
+        pulse = Pulse(settings)
     except Exception as exc:
         parser.exit(1, f"Startup failed: {exc}\n")
     try:
@@ -123,12 +107,11 @@ def main():
                 self.setStyleSheet("background:#080d18; color:#f3f7ff;")
                 self.target = None
                 self.celebration_until = None
-                self.simulated = False
-                self.synced = args.skip_sync or not settings.wait_for_sync
+                self.synced = False
                 self.title = QLabel("NOON YEARS COUNTDOWN")
                 self.display = QLabel("Waiting for time sync…")
                 self.status = QLabel("")
-                self.help = QLabel("F: test pulse    T: simulate celebration    Esc: exit")
+                self.help = QLabel("F: test pulse    Esc: exit")
                 layout = QVBoxLayout(self)
                 layout.setContentsMargins(30, 30, 30, 30)
                 for widget, stretch in ((self.title, 1), (self.display, 5),
@@ -151,8 +134,7 @@ def main():
                 self.timer = QTimer(self)
                 self.timer.timeout.connect(self.tick)
                 self.timer.start(50)
-                if not self.synced:
-                    self.check_sync()
+                self.check_sync()
                 self.tick()
 
             def check_sync(self):
@@ -174,7 +156,6 @@ def main():
             def set_display(self, text):
                 self.display.setText(text)
                 font = QFont("DejaVu Sans Mono", 10, QFont.Weight.Bold)
-                # Fit even multi-thousand-hour countdowns and long custom messages.
                 for size in range(240, 9, -2):
                     font.setPointSize(size)
                     metrics = QFontMetrics(font)
@@ -183,38 +164,33 @@ def main():
                         break
                 self.display.setFont(font)
 
-            def celebrate(self, simulated=False):
+            def celebrate(self):
                 if self.celebration_until is not None:
                     return
-                self.simulated = simulated
                 self.celebration_until = time.monotonic() + settings.celebration_seconds
                 pulse.trigger()
-                logging.info("Celebration (%s)", "simulation" if simulated else "scheduled")
+                logging.info("Scheduled noon celebration")
 
             def tick(self):
                 now = datetime.now()  # Raspberry Pi OS local timezone
                 if self.celebration_until is not None:
                     if time.monotonic() < self.celebration_until:
-                        self.set_display(settings.message)
-                        self.status.setText("Simulation" if self.simulated else "Happy Noon Year!")
+                        self.set_display("Happy Noon Years")
+                        self.status.clear()
                         return
                     self.celebration_until = None
                 if not self.synced:
                     self.set_display("Waiting for time sync…")
                     return
                 if self.target is None:
-                    self.target = next_target(now, settings)
-                if now >= self.target:
-                    # Advance first: clock rollback cannot retrigger this year's event.
-                    self.target = target_for_year(max(self.target.year + 1, now.year), settings)
-                    if self.target <= now:
-                        self.target = target_for_year(now.year + 1, settings)
+                    self.target = next_target(now)
+                self.target, celebrate_now = advance_target(now, self.target)
+                if celebrate_now:
                     self.celebrate()
                     self.tick()
                     return
-                self.set_display(format_remaining((self.target - now).total_seconds()))
-                mode = "MOCK GPIO • " if args.mock_gpio else ""
-                self.status.setText(mode + "Until " + self.target.strftime("%b %d, %Y  %I:%M:%S %p") + " (local time)")
+                self.set_display(format_remaining(self.target.timestamp() - now.timestamp()))
+                self.status.setText("Until " + self.target.strftime("%b %d, %Y  %I:%M:%S %p") + " (local time)")
 
             def keyPressEvent(self, event):
                 if event.isAutoRepeat():
@@ -223,9 +199,6 @@ def main():
                     self.close()
                 elif event.key() == Qt.Key.Key_F:
                     pulse.trigger()
-                elif event.key() == Qt.Key.Key_T:
-                    self.celebrate(simulated=True)
-                    self.tick()
 
             def closeEvent(self, event):
                 self.timer.stop()

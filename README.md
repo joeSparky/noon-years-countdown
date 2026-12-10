@@ -1,6 +1,6 @@
 # Raspberry Pi Noon Years Countdown
 
-A reconstructed Python project for Raspberry Pi OS **with a desktop**. PyQt6 shows a fullscreen countdown to December 31 at **12:00 noon**, in the Pi's local timezone. The output defaults to **BCM GPIO18 (physical header pin 12)**, active high for **250 milliseconds**. It uses GPIO Zero with the lgpio backend, suitable for current Raspberry Pi boards including Pi 5.
+A reconstructed Python project for Raspberry Pi OS **with a desktop**. PyQt6 shows a fullscreen countdown to **12:00 noon every day**, in the Pi's local timezone. The output defaults to **BCM GPIO18 (physical header pin 12)**, active high for **250 milliseconds**. It uses GPIO Zero with the lgpio backend, suitable for current Raspberry Pi boards including Pi 5.
 
 ## Install and run
 
@@ -28,14 +28,7 @@ A reconstructed Python project for Raspberry Pi OS **with a desktop**. PyQt6 sho
    timedatectl status
    ```
 
-4. Preview with hardware disabled:
-
-   ```sh
-   cd ~/noon-years-countdown
-   python3 countdown.py --mock-gpio --skip-sync --windowed
-   ```
-
-5. Start the real fullscreen display from the desktop terminal:
+4. Start the real fullscreen display from the desktop terminal:
 
    ```sh
    cd ~/noon-years-countdown
@@ -46,33 +39,24 @@ Use the system Python with these apt packages. No pip installation or virtual en
 
 ## Keyboard controls
 
-**F is the normal hardware test command.** T is an optional extra for rehearsing the onscreen celebration.
-
 | Key | Action |
 | --- | --- |
-| F | Send one GPIO pulse; leave the countdown unchanged. |
-| T | Show the configured celebration and send one GPIO pulse, as if time expired. Return to the scheduled countdown afterward. |
+| F | Send one GPIO pulse without changing the countdown. |
 | Escape | Exit and return GPIO to its inactive state. |
 
-F and T work even while waiting for time sync. **Both operate real hardware unless `--mock-gpio` is supplied.** Held keys do not repeat; pulses requested during an existing pulse are ignored. T is ignored while a celebration is already showing. A simulation does not consume the scheduled annual event; if noon occurs during a simulation, the real event follows it.
+F is available while the display waits for time synchronization. Held keys do not repeat. Pulse requests during an active pulse are ignored.
 
 ## Configuration
 
 Edit `config.ini` while the application is stopped. Restart to apply changes. The file lives beside `countdown.py` regardless of the launch directory; use `--config /full/path/custom.ini` to select another file.
 
-- `month`, `day`, `hour`, `minute`, `second`: annual target in local time; 24-hour clock. Defaults: December 31, 12:00:00. Choose a date that exists every year (February 29 is rejected).
-- `celebration_message`: text shown at expiration. Percent signs are allowed. Keep it short enough to read on one line.
 - `celebration_seconds`: how long the message stays up, default 15 seconds.
-- `wait_for_sync`: default true. The display waits for `timedatectl` to report `NTPSynchronized=yes`. It retries indefinitely without freezing the keyboard or display. Fix network/NTP if it stays waiting. `sync_poll_seconds` defaults to 5.
+- `sync_poll_seconds`: how often to check for network time synchronization, default 5 seconds. The countdown waits until `timedatectl` reports `NTPSynchronized=yes`.
 - `pin`: BCM pin number, default 18.
 - `pulse_ms`: default 250. This is software timing, approximately 250 ms, not a precision hardware timing guarantee.
 - `active_high`: default true (idle low, pulse high). Set false only if your interface needs idle high and a low pulse.
 
-The hours field expands beyond two digits when the event is more than 99 hours away. It remains an hours:minutes:seconds display; for example, `8760:00:00`. Text scales to fit the screen.
-
-The target is selected after initial synchronization. Starting after this year's target selects next year, without a late pulse. When a running countdown crosses its target, it celebrates once and advances to next year's target. A forward clock adjustment crossing the target triggers the event; a backward adjustment cannot re-trigger an event already consumed by this process. The program does not persist event history across restarts. Sync is checked until the first successful result, then the application trusts the OS clock. Change the timezone while the application is stopped.
-
-For an intentionally offline Pi with a verified RTC/clock, set `wait_for_sync = false` or use `--skip-sync`. Otherwise leave sync waiting enabled.
+At local noon the display shows **Happy Noon Years**, sends a GPIO pulse, and then counts down to the next noon. If the Pi starts or synchronizes after noon, it counts down to tomorrow. A running countdown fires only during the scheduled noon second. A clock rollback does not repeat a noon already consumed by the running process. Event history is kept in memory.
 
 ## Start automatically after desktop login
 
@@ -90,9 +74,7 @@ rm ~/.config/autostart/noon-years-countdown.desktop
 
 Use the desktop's display settings to disable screen blanking/sleep for your event. The application does not alter system power settings. It is a desktop-login application, not a boot-time system service; Raspberry Pi OS Lite requires a graphical desktop first.
 
-## Using it again next year
-
-No annual code or year change is needed: the target repeats every December 31 at noon. Keep this repository bookmarked for the code and instructions. Before your event, check the Pi's timezone and time synchronization, start the program, and use F to verify your hardware.
+## Updates
 
 To get future updates, exit the application and run:
 
@@ -109,13 +91,13 @@ GPIO18 is a **3.3 V logic signal**. Connect your compatible interface's input to
 
 ## Troubleshooting and checks
 
-Run from a desktop terminal to see startup errors and pulse logs. A GPIO initialization failure stops the app instead of silently pretending to operate hardware. `--mock-gpio` explicitly disables hardware and writes pulse events to the terminal.
+Run from a desktop terminal to see startup errors and pulse logs. A GPIO initialization failure stops the app.
 
 ```sh
 python3 -m unittest -v
 ```
 
-The included tests exercise annual selection, formatting, configuration validation, pulse overlap, timing and shutdown with a mocked output. On the actual Pi, run the preview first, then check F with a suitable indicator/meter or oscilloscope, and T with your intended load disconnected. For a short end-to-end scheduling test, temporarily set the target to a minute or two in the future today, restart, and verify a single celebration/pulse followed by next year's countdown. Restore December 31 noon afterward.
+The tests cover daily scheduling, countdown formatting, and pulse timing and shutdown with a mocked output.
 
 The project was checked off-device; actual Raspberry Pi GPIO operation and desktop autostart must be verified on your Pi.
 

@@ -2,9 +2,9 @@ import time
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
-from core import next_target, format_remaining
+from core import advance_target, next_target, format_remaining
 from countdown import Settings, Pulse
 
 
@@ -13,25 +13,28 @@ class CountdownTests(unittest.TestCase):
         self.settings = Settings.load(Path(__file__).with_name("config.ini"))
 
     def test_before_at_and_after_noon(self):
-        for now, year in ((datetime(2026, 12, 31, 11, 59, 59), 2026),
-                          (datetime(2026, 12, 31, 12), 2026),
-                          (datetime(2026, 12, 31, 12, 0, 1), 2027)):
-            self.assertEqual(next_target(now, self.settings), datetime(year, 12, 31, 12))
+        noon = datetime(2026, 12, 31, 12)
+        self.assertEqual(next_target(datetime(2026, 12, 31, 11, 59, 59)), noon)
+        self.assertEqual(next_target(noon), noon)
+        self.assertEqual(next_target(datetime(2026, 12, 31, 12, 0, 1)),
+                         datetime(2027, 1, 1, 12))
+
+    def test_noon_is_consumed_once(self):
+        noon = datetime(2026, 12, 31, 12)
+        tomorrow = datetime(2027, 1, 1, 12)
+        target, celebrate = advance_target(noon.replace(microsecond=50000), noon)
+        self.assertEqual((target, celebrate), (tomorrow, True))
+        self.assertEqual(advance_target(noon, target), (tomorrow, False))
+
+    def test_clock_jump_past_noon_does_not_fire_late(self):
+        target = datetime(2026, 12, 31, 12)
+        now = datetime(2027, 1, 2, 13)
+        self.assertEqual(advance_target(now, target), (datetime(2027, 1, 3, 12), False))
 
     def test_display_rounding_and_large_hours(self):
         self.assertEqual(format_remaining(0.1), "00:00:01")
         self.assertEqual(format_remaining(-1), "00:00:00")
         self.assertEqual(format_remaining(3600 * 8760 + 61), "8760:01:01")
-
-    def test_invalid_annual_date(self):
-        config = Path(__file__).with_name("config.ini").read_text()
-        invalid = config.replace("month = 12", "month = 2").replace("day = 31", "day = 29")
-        def read_invalid(parser, *_args, **_kwargs):
-            parser.read_string(invalid)
-            return ["bad.ini"]
-        with patch("configparser.ConfigParser.read", read_invalid):
-            with self.assertRaises(ValueError):
-                Settings.load("bad.ini")
 
     def test_pulse_duration_overlap_and_cleanup(self):
         pulse = Pulse(self.settings, mock=True)
