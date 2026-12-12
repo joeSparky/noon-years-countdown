@@ -12,6 +12,7 @@ import threading
 import time
 
 from core import advance_target, next_target, format_remaining
+from wifi_fallback import WifiFallback
 
 
 @dataclass
@@ -108,6 +109,8 @@ def main():
                 self.celebration_until = None
                 self.synced = False
                 self.display = QLabel("")
+                self.display.setTextFormat(Qt.TextFormat.PlainText)
+                self.display_size = None
                 self.display.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 layout = QVBoxLayout(self)
                 layout.setContentsMargins(30, 30, 30, 30)
@@ -125,6 +128,8 @@ def main():
                 self.timer = QTimer(self)
                 self.timer.timeout.connect(self.tick)
                 self.timer.start(50)
+                self.wifi = WifiFallback()
+                self.wifi.start()
                 self.check_sync()
                 self.tick()
 
@@ -140,18 +145,25 @@ def main():
                 if exit_code == 0 and answer == "yes":
                     self.synced = True
                     self.sync_timer.stop()
+                    self.wifi.stop.set()
                     logging.info("System time synchronized")
                 else:
                     logging.debug("Waiting for NTP synchronization")
 
             def set_display(self, text):
+                width, height = self.display.width(), self.display.height()
+                display_size = (text, width, height)
+                if self.display_size == display_size:
+                    return
+                self.display_size = display_size
                 self.display.setText(text)
+                lines = text.splitlines() or [""]
                 font = QFont("DejaVu Sans", 10, QFont.Weight.Bold)
                 for size in range(240, 9, -2):
                     font.setPointSize(size)
                     metrics = QFontMetrics(font)
-                    if (metrics.horizontalAdvance(text) <= self.display.width() - 10
-                            and metrics.height() <= self.display.height() - 10):
+                    if (max(map(metrics.horizontalAdvance, lines)) <= width - 10
+                            and metrics.lineSpacing() * len(lines) <= height - 10):
                         break
                 self.display.setFont(font)
 
@@ -170,7 +182,7 @@ def main():
                         return
                     self.celebration_until = None
                 if not self.synced:
-                    self.set_display("Waiting for time sync…")
+                    self.set_display(self.wifi.message)
                     return
                 if self.target is None:
                     self.target = next_target(now)
@@ -190,6 +202,7 @@ def main():
                     pulse.trigger()
 
             def closeEvent(self, event):
+                self.wifi.stop.set()
                 self.timer.stop()
                 self.sync_timer.stop()
                 self.sync_timeout.stop()

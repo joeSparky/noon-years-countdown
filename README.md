@@ -56,7 +56,15 @@ Edit `config.ini` while the application is stopped. Restart to apply changes. Th
 - `pulse_ms`: default 250. This is software timing, approximately 250 ms, not a precision hardware timing guarantee.
 - `active_high`: default true (idle low, pulse high). Set false only if your interface needs idle high and a low pulse.
 
-The display shows **Waiting for time sync…** until the clock synchronizes. Once synchronized, it shows only the countdown. At local noon it sends a GPIO pulse, briefly holds at `00:00:00`, and then counts down to the next noon. If the Pi starts or synchronizes after noon, it counts down to tomorrow. A running countdown fires only during the scheduled noon second. A clock rollback does not repeat a noon already consumed by the running process. Event history is kept in memory.
+The display shows the time synchronization status until the clock synchronizes. Once synchronized, it shows only the countdown. At local noon it sends a GPIO pulse, briefly holds at `00:00:00`, and then counts down to the next noon. If the Pi starts or synchronizes after noon, it counts down to tomorrow. A running countdown fires only during the scheduled noon second. A clock rollback does not repeat a noon already consumed by the running process. Event history is kept in memory.
+
+## Backup Wi-Fi for time synchronization
+
+On each Pi, save two distinct Wi-Fi profiles in NetworkManager: museum Wi-Fi and a staff iPhone hotspot. Connect to each once from the Pi desktop to save its credentials. Either phone can provide the backup using the same SSID and password; turn on one at a time. Give the museum profile higher autoconnect priority for a predictable first connection.
+
+The screen shows the connected SSID while waiting for time sync. After 60 seconds on that connection without sync, it also shows the alternate SSID it is looking for. It stays on the current network while the alternate is absent and requests a switch when it appears. After sync, the screen shows only the timer and stops initiating Wi-Fi switches.
+
+With a different number of saved Wi-Fi profiles or without NetworkManager, the app still waits for time sync and leaves network selection to the OS.
 
 ## Start automatically after desktop login
 
