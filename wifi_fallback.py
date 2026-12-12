@@ -54,6 +54,8 @@ class WifiFallback(threading.Thread):
             logging.info("Wi-Fi fallback requires two profiles with distinct SSIDs")
             return
 
+        preferred_ssid = next(iter(profiles.values()))
+        self.message = f"Waiting for {preferred_ssid}"
         current = None
         deadline = time.monotonic() + self.sync_window
         while not self.stop.is_set():
@@ -64,8 +66,8 @@ class WifiFallback(threading.Thread):
                     current = active
                     deadline = now + self.sync_window
 
-                ssid = profiles.get(current)
-                waiting = f"Waiting for time sync on {ssid}" if ssid else "Waiting for Wi-Fi…"
+                ssid = profiles.get(current, preferred_ssid)
+                waiting = f"Waiting for {ssid}"
                 if now >= deadline:
                     self.look_for_alternate(profiles, current, waiting)
                 else:
